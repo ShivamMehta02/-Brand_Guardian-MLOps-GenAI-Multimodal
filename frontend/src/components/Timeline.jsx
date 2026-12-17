@@ -38,7 +38,7 @@ export default function Timeline({ audit, D, t, playing, setPlaying, seek, onPic
 
   const at = (clientX) => {
     const b = lanes.current.getBoundingClientRect();
-    const x = (clientX - b.left - 92) / (b.width - 102);
+    const x = (clientX - b.left - 84) / (b.width - 94);
     seek(Math.max(0, Math.min(D, x * D)));
   };
 
@@ -118,7 +118,7 @@ export default function Timeline({ audit, D, t, playing, setPlaying, seek, onPic
             />
           ))}
         </div>
-        <div className="head" style={{ left: `calc(92px + (100% - 102px) * ${Math.min(1, t / D)})` }} />
+        <div className="head" style={{ left: `calc(84px + (100% - 94px) * ${Math.min(1, t / D)})` }} />
       </div>
     </div>
   );
