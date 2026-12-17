@@ -8,6 +8,7 @@ class ComplianceIssue(TypedDict):
     description: str        # Specific detail of the violation
     severity: str           # "CRITICAL" | "WARNING"
     timestamp: Optional[str]# Timestamp of occurrence (if applicable)
+    evidence: Optional[str] # Exact quote that triggered the finding
 
 # 2. Define the Global Graph State
 class VideoAuditState(TypedDict):
@@ -25,6 +26,8 @@ class VideoAuditState(TypedDict):
     video_metadata: Dict[str, Any]  # e.g., {"duration": 15, "resolution": "1080p"}
     transcript: Optional[str]       # Full extracted speech-to-text
     ocr_text: List[str]             # List of recognized on-screen text
+    transcript_segments: List[Dict[str, Any]]  # [{"start", "end", "text"}] from Whisper
+    ocr_frames: List[Dict[str, Any]]           # [{"t", "frame", "text"}] from OCR
 
     # --- Analysis Output ---
     # annotated with operator.add to allow append-only updates from multiple nodes.
@@ -33,6 +36,7 @@ class VideoAuditState(TypedDict):
     # --- Final Deliverables ---
     final_status: str               # "PASS" | "FAIL"
     final_report: str               # Markdown summary for the frontend
+    rules_used: List[Dict[str, Any]]  # retrieved rule chunks: {"source", "page", "excerpt"}
     
     # --- System Observability ---
     # Appends system-level errors (e.g., API timeouts) without halting execution logic.

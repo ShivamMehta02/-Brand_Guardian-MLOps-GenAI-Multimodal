@@ -37,3 +37,8 @@ dependencies = [
     "pypdf>=6.5.0",
     "requests>=2.32.5",
 ]
+
+# The repo is an app, not a library: install only the dependencies.
+# (Auto-discovery fails because backend/, frontend/ and azure_functions/ sit side by side.)
+[tool.setuptools]
+packages = []

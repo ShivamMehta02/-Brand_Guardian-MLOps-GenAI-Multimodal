@@ -66,6 +66,50 @@ class VideoIndexerService:
         logger.info(f"Transcription done. Language: {info.language}, chars: {len(transcript)}")
         return transcript
 
+    def transcribe_segments(self, video_path: str) -> list:
+        """
+        Like transcribe_audio, but keeps Whisper's timing:
+        [{"start": 0.0, "end": 4.2, "text": "..."}, ...]
+        """
+        logger.info("Transcribing audio with Whisper (timed segments)...")
+        segments, info = self.whisper_model.transcribe(video_path, beam_size=5, language="en")
+        out = [
+            {"start": round(s.start, 2), "end": round(s.end, 2), "text": s.text.strip()}
+            for s in segments if s.text.strip()
+        ]
+        logger.info(f"Transcription done: {len(out)} segments.")
+        return out
+
+    def extract_ocr_frames(self, video_path: str, sample_frames: int = 8) -> list:
+        """
+        Samples frames evenly and OCRs them, keeping when each text was seen:
+        [{"t": 30.1, "frame": 6, "text": "GUARANTEED RESULTS"}, ...]
+        Consecutive frames with the same text are kept once (first sighting).
+        """
+        logger.info(f"Running timed OCR on {sample_frames} sampled frames...")
+        cap = cv2.VideoCapture(video_path)
+        if not cap.isOpened():
+            logger.warning("Could not open video for OCR extraction.")
+            return []
+
+        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        fps = cap.get(cv2.CAP_PROP_FPS) or 0
+        found, seen = [], set()
+        for n in range(sample_frames):
+            idx = int(total * n / sample_frames)
+            cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
+            ret, frame = cap.read()
+            if not ret:
+                continue
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            text = " ".join(pytesseract.image_to_string(gray, config='--psm 11').split())
+            if len(text) > 3 and text not in seen:
+                seen.add(text)
+                found.append({"t": round(idx / fps, 2) if fps else 0.0, "frame": n + 1, "text": text})
+        cap.release()
+        logger.info(f"OCR complete. Text in {len(found)} frames.")
+        return found
+
     def extract_ocr_text(self, video_path: str, sample_frames: int = 8) -> list:
         """
         Samples frames evenly across the video and extracts on-screen text

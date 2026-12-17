@@ -33,6 +33,11 @@ def _get_embeddings() -> HuggingFaceEmbeddings:
     return _EMBEDDING_MODEL
 
 
+def _mmss(seconds) -> str:
+    seconds = int(float(seconds or 0))
+    return f"{seconds // 60}:{seconds % 60:02d}"
+
+
 def _get_llm():
     """
     Pick the chat model from LLM_PROVIDER.
@@ -91,9 +96,11 @@ def index_video_node(state: VideoAuditState) -> Dict[str, Any]:
             raise Exception("Only YouTube URLs are supported.")
 
         # 2. PROCESS LOCALLY (Whisper transcription + pytesseract OCR)
-        transcript = vi_service.transcribe_audio(local_path)
-        ocr_text = vi_service.extract_ocr_text(local_path)
+        segments = vi_service.transcribe_segments(local_path)
+        ocr_frames = vi_service.extract_ocr_frames(local_path)
         duration = vi_service.get_duration(local_path)
+        transcript = " ".join(s["text"] for s in segments)
+        ocr_text = [f["text"] for f in ocr_frames]
 
         # 3. CLEANUP temp file immediately to free disk space
         if os.path.exists(local_path):
@@ -104,6 +111,8 @@ def index_video_node(state: VideoAuditState) -> Dict[str, Any]:
         return {
             "transcript": transcript,
             "ocr_text": ocr_text,
+            "transcript_segments": segments,
+            "ocr_frames": ocr_frames,
             "video_metadata": {
                 "duration": duration,
                 "platform": "youtube"
@@ -156,6 +165,14 @@ def audit_content_node(state: VideoAuditState) -> Dict[str, Any]:
 
     docs = vector_store.similarity_search(query_text, k=3)
     retrieved_rules = "\n\n".join([doc.page_content for doc in docs])
+    rules_used = [
+        {
+            "source": os.path.basename(str(doc.metadata.get("source", "unknown"))),
+            "page": doc.metadata.get("page"),
+            "excerpt": doc.page_content[:400],
+        }
+        for doc in docs
+    ]
 
     if not retrieved_rules:
         logger.warning("No rules retrieved from ChromaDB. Run index_documents.py first.")
@@ -171,7 +188,8 @@ Respond with ONLY valid JSON — no markdown, no explanation:
 
 {{
     "compliance_results": [
-        {{"category": "<rule category>", "severity": "CRITICAL|WARNING", "description": "<specific violation>"}}
+        {{"category": "<rule category>", "severity": "CRITICAL|WARNING", "description": "<specific violation>",
+          "timestamp": "<m:ss where it happens, from the [m:ss] markers>", "evidence": "<exact quote from transcript or screen>"}}
     ],
     "status": "FAIL",
     "final_report": "<one-paragraph summary>"
@@ -179,8 +197,15 @@ Respond with ONLY valid JSON — no markdown, no explanation:
 
 If no violations: set status to "PASS" and compliance_results to []."""
 
-    user_message = f"""TRANSCRIPT: {transcript}
-ON-SCREEN TEXT (OCR): {' | '.join(ocr_text) if ocr_text else 'None'}"""
+    segments = state.get("transcript_segments") or []
+    ocr_frames = state.get("ocr_frames") or []
+    timed_transcript = "\n".join(f"[{_mmss(s['start'])}] {s['text']}" for s in segments) or transcript
+    timed_ocr = "\n".join(f"[{_mmss(f['t'])}] {f['text']}" for f in ocr_frames) or (" | ".join(ocr_text) if ocr_text else "None")
+    user_message = f"""TRANSCRIPT:
+{timed_transcript}
+
+ON-SCREEN TEXT (OCR):
+{timed_ocr}"""
 
     try:
         response = llm.invoke([
@@ -200,7 +225,8 @@ ON-SCREEN TEXT (OCR): {' | '.join(ocr_text) if ocr_text else 'None'}"""
         return {
             "compliance_results": audit_data.get("compliance_results", []),
             "final_status": audit_data.get("status", "FAIL"),
-            "final_report": audit_data.get("final_report", "No report generated.")
+            "final_report": audit_data.get("final_report", "No report generated."),
+            "rules_used": rules_used,
         }
 
     except Exception as e:

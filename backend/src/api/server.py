@@ -126,6 +126,8 @@ class ComplianceIssue(BaseModel):
     category: str      # Example: "Misleading Claims"
     severity: str      # Example: "CRITICAL"
     description: str   # Example: "Absolute guarantee detected at 00:32"
+    timestamp: Optional[str] = None  # "m:ss" where it happens, if the model gave one
+    evidence: Optional[str] = None   # exact quote that triggered it
 
 
 # --- RESPONSE MODEL ---
@@ -158,6 +160,59 @@ class AuditResponse(BaseModel):
     status: str                               # PASS or FAIL
     final_report: str                         # AI-generated summary
     compliance_results: List[ComplianceIssue] # List of violations (can be empty)
+    mode: str = "live"                        # "live" or "demo" (DEMO_MODE canned answer)
+    duration: Optional[float] = None          # video length in seconds
+    transcript_segments: List[dict] = []      # [{"start", "end", "text"}] from Whisper
+    ocr_frames: List[dict] = []               # [{"t", "frame", "text"}] from OCR
+    rules_used: List[dict] = []               # retrieved rules: {"source", "page", "excerpt"}
+    errors: List[str] = []
+
+
+def demo_response(session_id: str, video_id: str) -> dict:
+    """Canned audit returned when DEMO_MODE=true (no video download, no LLM)."""
+    seg = [
+        (0, 4, "Hey guys, so I've been using this for two weeks"),
+        (4, 9, "and honestly my skin has never looked better."),
+        (9, 15, "It has hyaluronic acid and vitamin C,"),
+        (15, 20, "and it absorbs really fast."),
+        (20, 27, "Link's in my bio, use code GLOW20."),
+        (27, 32, "I'm not kidding about this one."),
+        (32, 40, "It's guaranteed to clear your skin in seven days."),
+        (40, 45, "Seriously, go try it."),
+    ]
+    return {
+        "session_id": session_id,
+        "video_id": video_id,
+        "mode": "demo",
+        "status": "FAIL",
+        "duration": 45.0,
+        "final_report": (
+            "This video contains two compliance issues requiring immediate attention. "
+            "A performance guarantee claim at 0:32 lacks the substantiation disclosure FTC rules require. "
+            "The sponsored content label does not appear within the first three seconds, as YouTube's ad policies require."
+        ),
+        "compliance_results": [
+            {"category": "Unsubstantiated performance claim", "severity": "CRITICAL", "timestamp": "0:32",
+             "evidence": "It's guaranteed to clear your skin in seven days.",
+             "description": "A guaranteed result is claimed with no substantiation or disclosure (FTC 16 CFR 255.1(a))."},
+            {"category": "Sponsorship label too late", "severity": "WARNING", "timestamp": "0:03",
+             "evidence": "\"Paid partnership\" first detected at 0:06",
+             "description": "Paid partnership must be disclosed clearly at the start; the label first appears at 0:06."},
+        ],
+        "transcript_segments": [{"start": a, "end": b, "text": t} for a, b, t in seg],
+        "ocr_frames": [
+            {"t": 6.0, "frame": 2, "text": "Paid partnership"},
+            {"t": 30.0, "frame": 6, "text": "GUARANTEED RESULTS IN 7 DAYS"},
+        ],
+        "rules_used": [
+            {"source": "1001a-influencer-guide-508_1.pdf", "page": None,
+             "excerpt": "Endorsements must reflect the honest opinions of the endorser and may not convey any "
+                        "representation that would be deceptive if made directly by the advertiser."},
+            {"source": "youtube-ad-specs.pdf", "page": None,
+             "excerpt": "Paid product placements must be disclosed clearly at the start of the video."},
+        ],
+        "errors": [],
+    }
 
 
 # ========== STEP 7: DEFINE MAIN ENDPOINT ==========
@@ -214,24 +269,7 @@ async def audit_video(request: Request, audit_req: AuditRequest, tenant_id: str 
             # Add a slight delay to make the frontend stepper animation believable
             await asyncio.sleep(2)
             
-            return AuditResponse(
-                session_id=session_id,
-                video_id=video_id_short,
-                status="FAIL",
-                final_report="This video contains two compliance issues requiring immediate attention. A performance guarantee claim at 0:32 violates FTC Rule 255.1(a) as it lacks required substantiation disclosure. Additionally, the sponsored content label does not appear within the first three seconds as required by YouTube's ad policies.",
-                compliance_results=[
-                    {
-                        "category": "FTC Disclosure",
-                        "severity": "CRITICAL",
-                        "description": "Performance guarantee claim at 0:32 violates FTC Rule 255.1(a) (lacks required substantiation disclosure)."
-                    },
-                    {
-                        "category": "Platform Ad Policies",
-                        "severity": "WARNING",
-                        "description": "Sponsored content label does not appear within the first three seconds as required by YouTube."
-                    }
-                ]
-            )
+            return AuditResponse(**demo_response(session_id, video_id_short))
 
         # ========== INVOKE LANGGRAPH WORKFLOW ==========
         # This is the SAME logic from main.py - just wrapped in an API
@@ -249,8 +287,13 @@ async def audit_video(request: Request, audit_req: AuditRequest, tenant_id: str 
             
             final_report=final_state.get("final_report", "No report generated."),
             
-            compliance_results=final_state.get("compliance_results", [])
+            compliance_results=final_state.get("compliance_results", []),
             # Returns empty list [] if no violations
+            duration=(final_state.get("video_metadata") or {}).get("duration"),
+            transcript_segments=final_state.get("transcript_segments") or [],
+            ocr_frames=final_state.get("ocr_frames") or [],
+            rules_used=final_state.get("rules_used") or [],
+            errors=final_state.get("errors") or [],
         )
         # FastAPI automatically converts this Pydantic object to JSON
 
