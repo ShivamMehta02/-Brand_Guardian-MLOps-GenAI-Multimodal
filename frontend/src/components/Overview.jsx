@@ -12,6 +12,7 @@ export default function Overview({ audits }) {
   if (done.length === 0) {
     return (
       <section className="ov">
+        <p className="hand" style={{ fontSize: 22, marginBottom: 6 }}>nothing here yet</p>
         <h2>No live audits yet</h2>
         <p className="m">
           This page fills in from the audits you run in this browser. Demo-mode answers are left out, since they don't analyze the video.

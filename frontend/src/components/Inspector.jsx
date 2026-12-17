@@ -44,12 +44,15 @@ export default function Inspector({ audit, sel, setSel, seek, t, update, tab, se
 
       {tab === 'f' && (
         <div className="pane">
+          <p className="hand">the short version</p>
           <p className="sum">{r.final_report}</p>
           {findings.length === 0 && <p className="m">No findings. The model found nothing that breaks the retrieved rules.</p>}
           {findings.map((f, i) => {
             const at = findingTime(f);
+            const first = i === findings.findIndex((x, j) => String(x.severity).toUpperCase() === 'CRITICAL' && !fixed.has(j));
             return (
               <article key={i} ref={sel === i ? selRef : null} className={`f${fixed.has(i) ? ' done' : ''}`} data-on={sel === i} onClick={() => setSel(i)}>
+                {first && <span className="hand first">fix this one first</span>}
                 <div className="fh">
                   <span className="sd" style={{ '--c': sevColor(f.severity) }} />
                   <b>{f.category}</b>

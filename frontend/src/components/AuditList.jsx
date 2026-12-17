@@ -42,6 +42,7 @@ export default function AuditList({ audits, current, onSubmit }) {
           <button className="b" type="submit">Audit</button>
         </div>
         {err && <p className="ferr">{err}</p>}
+        {audits.length === 1 && !err && <p className="hand" style={{ marginTop: 8 }}>paste any YouTube ad to try it</p>}
       </form>
       <div className="filt" role="group" aria-label="Filter">
         {[['all', 'All'], ['fail', 'Failing'], ['pass', 'Passing']].map(([k, l]) => (

@@ -55,6 +55,7 @@ export default function Timeline({ audit, D, t, playing, setPlaying, seek, onPic
           </svg>
         </button>
         <span className="mono">{fmt(t)} / {fmt(D)}</span>
+        {findings.length > 0 && t === 0 && !playing && <span className="hand hide-s">click a mark to jump there</span>}
         <span className="sp" />
         <span className="m small">{segs.length} transcript segments · {frames.length} frames with text</span>
       </div>

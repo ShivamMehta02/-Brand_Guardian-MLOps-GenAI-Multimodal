@@ -80,7 +80,7 @@ const Stage = forwardRef(function Stage({ videoId, audit, t, playing, onTime, on
       )}
       <div className="tc mono">{`${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`}</div>
       {seg && <div className="cc">{seg.text}</div>}
-      <span className="stagenote">Illustration: sample audits have no video</span>
+      <span className="stagenote hand">sample: a drawn frame, no real video</span>
     </div>
   );
 });
