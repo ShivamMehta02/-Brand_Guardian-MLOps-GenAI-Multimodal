@@ -57,6 +57,9 @@ export default function TopBar({ view, audit, onRerun }) {
         <NavLink to="/overview" className={({ isActive }) => (isActive ? 'on' : '')}>Overview</NavLink>
       </nav>
       <span className="sp" />
+      <a className="by" href="https://portfolio-51ar356.vercel.app" target="_blank" rel="noreferrer">
+        <span className="hide-s">Built by </span>Shivam Mehta ↗
+      </a>
       {view === 'review' && audit?.result && (
         <>
           {audit.url && <button className="b hide-s" onClick={onRerun}>Re-run</button>}

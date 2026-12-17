@@ -2,6 +2,8 @@
 
 > **Azure Multi-modal Compliance Ingestion Engine using LangGraph**
 
+**Live demo:** https://brand-guardian-ml-ops-gen-ai-multim.vercel.app · **Built by** [Shivam Mehta](https://portfolio-51ar356.vercel.app)
+
 Brand Guardian AI is an intelligent video compliance auditing platform that leverages LangGraph, Azure OpenAI, Azure AI Search, and Azure Video Indexer to automatically audit YouTube video content against brand compliance policies (FTC guidelines, YouTube ad specs, etc.).
 
 ---
