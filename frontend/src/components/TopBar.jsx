@@ -57,7 +57,7 @@ export default function TopBar({ view, audit, onRerun }) {
         <NavLink to="/overview" className={({ isActive }) => (isActive ? 'on' : '')}>Overview</NavLink>
       </nav>
       <span className="sp" />
-      <a className="by hand" href="https://portfolio-51ar356.vercel.app" target="_blank" rel="noreferrer">
+      <a className="by hand" href="https://shivammehta.vercel.app" target="_blank" rel="noreferrer">
         <span className="hide-s">built by </span>Shivam ↗
       </a>
       <a className="gh" href="https://github.com/ShivamMehta02/-Brand_Guardian-MLOps-GenAI-Multimodal" target="_blank" rel="noreferrer" aria-label="Source code on GitHub">
