@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import TopBar from './components/TopBar';
 import AuditList from './components/AuditList';
 import Review from './components/Review';
@@ -75,10 +75,13 @@ function LegacyResult() {
   return <Navigate to={`/audits/${id}`} replace />;
 }
 
+// VITE_HASH_ROUTER=1 builds a static preview (no server rewrites), e.g. for an artifact page.
+const Router = import.meta.env.VITE_HASH_ROUTER ? HashRouter : BrowserRouter;
+
 export default function App() {
   return (
-    <BrowserRouter>
+    <Router>
       <Shell />
-    </BrowserRouter>
+    </Router>
   );
 }
