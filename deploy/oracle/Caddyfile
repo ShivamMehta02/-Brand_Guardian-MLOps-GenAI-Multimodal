@@ -1,0 +1,11 @@
+# Automatic HTTPS (Let's Encrypt). DOMAIN can be <public-ip>.sslip.io if you have no domain.
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy api:8000 {
+		# audits on CPU take 1-3 minutes
+		transport http {
+			read_timeout 300s
+			write_timeout 300s
+		}
+	}
+}

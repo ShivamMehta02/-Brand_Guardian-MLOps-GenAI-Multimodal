@@ -33,6 +33,37 @@ def _get_embeddings() -> HuggingFaceEmbeddings:
     return _EMBEDDING_MODEL
 
 
+def _get_llm():
+    """
+    Pick the chat model from LLM_PROVIDER.
+
+    - "groq" (default): hosted Llama on Groq, needs GROQ_API_KEY.
+    - "ollama": self-hosted Llama via Ollama, e.g. on the Oracle Always Free
+      ARM VM (see deploy/oracle/). No API key, no per-token cost.
+    """
+    provider = os.getenv("LLM_PROVIDER", "groq").lower()
+
+    if provider == "ollama":
+        from langchain_ollama import ChatOllama
+
+        return ChatOllama(
+            model=os.getenv("OLLAMA_MODEL", "llama3.2:3b"),
+            base_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434"),
+            temperature=0.0,
+            format="json",  # constrain output to valid JSON
+            num_ctx=int(os.getenv("OLLAMA_NUM_CTX", "8192")),
+            num_predict=1024,
+        )
+
+    # Groq: free tier, 100+ tok/s. GROQ_MODEL=llama-3.3-70b-versatile for best reasoning.
+    return ChatGroq(
+        model=os.getenv("GROQ_MODEL", "llama-3.1-8b-instant"),
+        temperature=0.0,
+        api_key=os.getenv("GROQ_API_KEY"),
+        max_tokens=1024
+    )
+
+
 # ---------------------------------------------------------------------------
 # NODE 1: INDEXER
 # Downloads the YouTube video, runs Whisper transcription + frame OCR locally.
@@ -108,15 +139,7 @@ def audit_content_node(state: VideoAuditState) -> Dict[str, Any]:
             "final_report": "Audit skipped: video processing failed (no transcript)."
         }
 
-    # --- Groq LLM (free, no CC, 100+ tok/s) ---
-    # Default: llama-3.1-8b-instant — free, fast, excellent JSON output
-    # Override with GROQ_MODEL=llama-3.3-70b-versatile for best reasoning
-    llm = ChatGroq(
-        model=os.getenv("GROQ_MODEL", "llama-3.1-8b-instant"),
-        temperature=0.0,
-        api_key=os.getenv("GROQ_API_KEY"),
-        max_tokens=1024
-    )
+    llm = _get_llm()
 
     # --- ChromaDB vector store (local file, no cloud) ---
     chroma_db_path = os.getenv("CHROMA_DB_PATH", "./chroma_db")
